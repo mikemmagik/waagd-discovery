@@ -9,7 +9,6 @@ services:
     networks: [paired]
     depends_on:
       daily: {condition: service_healthy}
-    ports: ['127.0.0.1:${WAAGD_LOCAL_PORT:-18371}:8080']
     volumes:
       - out:/out:ro
       - local-site-state:/state
@@ -19,8 +18,38 @@ services:
       timeout: 5s
       retries: 8
     restart: 'no'
+  preview:
+    image: ${WAAGD_LOCAL_SITE_IMAGE:?build the local paired Site image first}
+    pull_policy: never
+    user: '10001:10001'
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    networks: [paired, loopback]
+    ports: ['127.0.0.1:${WAAGD_LOCAL_PORT:-18371}:8080']
+    depends_on:
+      site-import: {condition: service_healthy}
+    entrypoint: [node, -e]
+    command:
+      - |
+        require('node:http').createServer(async (req,res) => {
+          if (req.method !== 'GET') return res.writeHead(405).end();
+          try {
+            const base = 'http://site-import:8080';
+            const url = new URL(req.url,base);
+            if (url.origin !== base) return res.writeHead(400).end();
+            const r = await fetch(base+url.pathname+url.search,{redirect:'error',signal:AbortSignal.timeout(6000)});
+            const body = Buffer.from(await r.arrayBuffer());
+            res.writeHead(r.status,{'content-type':r.headers.get('content-type') || 'application/octet-stream',
+              'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer',
+              'content-security-policy':"img-src 'self' data:; connect-src 'self'; frame-src 'none'; media-src 'none'"});
+            res.end(body);
+          } catch { res.writeHead(502).end(); }
+        }).listen(8080,'0.0.0.0');
+    restart: 'no'
 volumes:
   local-site-state:
 networks:
+  loopback: {}
   paired:
     internal: true
