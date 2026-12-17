@@ -40,7 +40,7 @@ def candidate() -> dict[str, object]:
         "id": 1,
         "url": ARTICLE_URL,
         "title": "A fixture policy decision",
-        "description": "A synthetic report for offline contract testing.",
+        "description": "A synthetic AI report for offline contract testing.",
         "publisher": "The Guardian",
         "published_at": NOW,
         "sources": [

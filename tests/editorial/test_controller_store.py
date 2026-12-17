@@ -85,7 +85,7 @@ def candidate(index=0):
         "id": index + 1,
         "url": url,
         "title": f"Fictional candidate {index}",
-        "description": "A synthetic report for isolated offline tests.",
+        "description": "A synthetic AI report for isolated offline tests.",
         "publisher": "Fictional publisher",
         "published_at": NOW.isoformat(),
         "sources": [{"id": "fixture", "name": "Fake feed", "url": "https://example.test/rss"}],
@@ -370,7 +370,7 @@ def trusted_candidate(index):
         "id": index + 1,
         "url": url,
         "title": f"Council {index:04x} approves fictional procedure",
-        "description": "A synthetic report for isolated offline tests.",
+        "description": "A synthetic AI report for isolated offline tests.",
         "publisher": "The Guardian",
         "published_at": NOW.isoformat(),
         "sources": [

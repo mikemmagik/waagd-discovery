@@ -16,6 +16,7 @@ from waagd_discovery.editorial.contracts import (
 )
 from waagd_discovery.editorial.publication_policy import PublicationPolicy
 from waagd_discovery.editorial.store import EditorialStore
+from waagd_discovery.editorial.topics import eligible
 
 _MAXIMUM = 256 * 1024
 _LIMIT = 100
@@ -198,6 +199,7 @@ def _payload(
         or not ids
         or any(item not in evidence for item in ids)
         or not policy.permits(published)
+        or not eligible(candidate.get("title"), candidate.get("description"))
         or (verified and (decision["unverified_claims"] or decision["risks"]))
         or (trusted and (not decision["unverified_claims"] or not decision["risks"]))
     ):

@@ -35,7 +35,7 @@ def candidate(**changes: object) -> dict[str, object]:
         "id": 1,
         "url": URL,
         "title": "A policy decision",
-        "description": "A report about a policy decision.",
+        "description": "A report about an AI policy decision.",
         "publisher": "The Guardian",
         "published_at": NOW.isoformat(),
         "sources": [

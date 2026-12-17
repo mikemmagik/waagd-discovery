@@ -33,7 +33,7 @@ def candidate() -> dict[str, Any]:
         "id": 1,
         "url": URL,
         "title": "Fictional council audits its audit",
-        "description": "A synthetic report used solely for an offline test.",
+        "description": "A synthetic AI report used solely for an offline test.",
         "publisher": "Fixture publisher",
         "published_at": NOW.isoformat(),
         "sources": [{"id": "fixture", "name": "Fixture", "url": "https://example.test/rss"}],

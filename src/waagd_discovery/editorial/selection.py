@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from waagd_discovery.editorial.contracts import EditorialError
+from waagd_discovery.editorial.topics import eligible
 from waagd_discovery.editorial.trusted_publishers import sensitive_risks
 
 MAX_DAILY_AUTOMATIC = 5
@@ -51,6 +52,9 @@ def shortlist(candidates: list[dict[str, Any]]) -> SelectionResult:
             continue
         if sensitive_risks(candidate.get("title"), candidate.get("description")):
             rejected[key] = "sensitive_story"
+            continue
+        if not eligible(candidate.get("title"), candidate.get("description")):
+            rejected[key] = "outside_editorial_scope"
             continue
         topic = _topic_key(candidate)
         if not topic or topic in seen_topics:
@@ -105,6 +109,9 @@ def shortlist_batches(candidates: list[dict[str, Any]]) -> list[SelectionResult]
         if sensitive_risks(candidate.get("title"), candidate.get("description")):
             rejected[key] = "sensitive_story"
             continue
+        if not eligible(candidate.get("title"), candidate.get("description")):
+            rejected[key] = "outside_editorial_scope"
+            continue
         topic = _topic_key(candidate)
         if not topic or topic in {_topic_key({"title": item["title"]}) for item in accepted}:
             rejected[key] = "duplicate_story"
@@ -129,11 +136,12 @@ def accept_selection(result: SelectionResult, raw: Any) -> SelectionResult:
     keys = raw["selected_candidate_keys"]
     allowed = {item["candidate_key"] for item in result.shortlist}
     if (
-        raw["schema_version"] != 1
+        type(raw["schema_version"]) is not int
+        or raw["schema_version"] != 1
         or not isinstance(keys, list)
         or len(keys) > MAX_DAILY_AUTOMATIC
-        or len(set(keys)) != len(keys)
         or not all(isinstance(key, str) and key in allowed for key in keys)
+        or len(set(keys)) != len(keys)
     ):
         raise EditorialError("selection_schema_invalid")
     rejected = dict(result.rejected)

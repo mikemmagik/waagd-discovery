@@ -32,7 +32,7 @@ def main() -> int:
         "id": 1,
         "url": url,
         "title": "Cross repository fixture",
-        "description": "Offline fixture used only for acceptance.",
+        "description": "Offline AI fixture used only for acceptance.",
         "publisher": "Fixture publisher",
         "published_at": now.isoformat(),
         "sources": [{"id": "fixture", "name": "Fixture", "url": "https://example.test/rss"}],
