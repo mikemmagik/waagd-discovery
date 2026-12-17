@@ -1,0 +1,46 @@
+# Optional policy for operator review; not the default.
+# Publisher identity policy; this does not independently verify reported facts.
+trusted_publishers:
+  publishers:
+    - id: guardian
+      name: The Guardian
+      source_ids: [guardian_world, guardian_technology]
+      rss_urls:
+        - https://www.theguardian.com/world/rss
+        - https://www.theguardian.com/technology/rss
+      article_hosts: [www.theguardian.com]
+    - id: ars_technica
+      name: Ars Technica
+      source_ids: [ars_technica]
+      rss_urls: ["https://feeds.arstechnica.com/arstechnica/index"]
+      article_hosts: [arstechnica.com]
+    - id: bbc_world
+      name: BBC World
+      source_ids: [bbc_world]
+      rss_urls: ["https://feeds.bbci.co.uk/news/world/rss.xml"]
+      article_hosts: [www.bbc.co.uk, www.bbc.com]
+    - id: bbc_technology
+      name: BBC Technology
+      source_ids: [bbc_technology]
+      rss_urls: ["https://feeds.bbci.co.uk/news/technology/rss.xml"]
+      article_hosts: [www.bbc.co.uk, www.bbc.com]
+    - id: al_jazeera
+      name: Al Jazeera
+      source_ids: [al_jazeera]
+      rss_urls: ["https://www.aljazeera.com/xml/rss/all.xml"]
+      article_hosts: [www.aljazeera.com]
+    - id: wired
+      name: WIRED
+      source_ids: [wired]
+      rss_urls: ["https://www.wired.com/feed/rss"]
+      article_hosts: [www.wired.com]
+    - id: the_verge
+      name: The Verge
+      source_ids: [the_verge]
+      rss_urls: ["https://www.theverge.com/rss/index.xml"]
+      article_hosts: [www.theverge.com]
+    - id: sciencedaily_technology
+      name: ScienceDaily Technology
+      source_ids: [sciencedaily_technology]
+      rss_urls: ["https://www.sciencedaily.com/rss/top/technology.xml"]
+      article_hosts: [www.sciencedaily.com]

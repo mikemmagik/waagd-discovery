@@ -14,3 +14,29 @@ sources:
     type: rss
     url: https://feeds.arstechnica.com/arstechnica/index
     enabled: true
+  # Collection does not grant automatic editorial trust.
+  - id: bbc_world
+    name: BBC World
+    url: https://feeds.bbci.co.uk/news/world/rss.xml
+    enabled: true
+  - id: bbc_technology
+    name: BBC Technology
+    url: https://feeds.bbci.co.uk/news/technology/rss.xml
+    enabled: true
+  - id: al_jazeera
+    name: Al Jazeera
+    url: https://www.aljazeera.com/xml/rss/all.xml
+    enabled: true
+  - id: wired
+    name: WIRED
+    url: https://www.wired.com/feed/rss
+    enabled: true
+  - id: the_verge
+    name: The Verge
+    type: atom
+    url: https://www.theverge.com/rss/index.xml
+    enabled: true
+  - id: sciencedaily_technology
+    name: ScienceDaily Technology
+    url: https://www.sciencedaily.com/rss/top/technology.xml
+    enabled: true
