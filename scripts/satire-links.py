@@ -4,8 +4,8 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
-import unicodedata
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlsplit, urlunsplit
@@ -13,7 +13,7 @@ from urllib.parse import urlsplit, urlunsplit
 from waagd_discovery.collectors.rss import parse_feed
 from waagd_discovery.editorial.trusted_publishers import sensitive_risks
 from waagd_discovery.http import HttpClient
-from waagd_discovery.models import HttpSettings, Source
+from waagd_discovery.models import DiscoveryError, HttpSettings, Source
 
 
 @dataclass(frozen=True)
@@ -32,19 +32,17 @@ SOURCES = (
 
 def _article_url(value: str, expected_host: str) -> str | None:
     try:
-        if len(value) > 4096 or any(unicodedata.category(char) == "Cc" for char in value):
+        if len(value) > 4096 or not re.fullmatch(r"[!-~]+", value):
             return None
         parsed = urlsplit(value)
         if (
             parsed.scheme != "https"
-            or parsed.username is not None
-            or parsed.password is not None
-            or (parsed.hostname or "").lower() != expected_host
-            or parsed.port not in (None, 443)
+            or parsed.netloc.lower() not in (expected_host, expected_host + ":443")
+            or not re.fullmatch(r"/[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*/?", parsed.path)
+            or parsed.path.strip("/").lower().split("/")[0] in {"feed", "category", "tag", "author"}
         ):
             return None
-        path = parsed.path or "/"
-        return urlunsplit(("https", expected_host, path, "", ""))
+        return urlunsplit(("https", expected_host, parsed.path, "", ""))
     except (ValueError, UnicodeError):
         return None
 
@@ -62,7 +60,7 @@ def generate(client: HttpClient, clock=lambda: datetime.now(UTC)) -> list[dict[s
         try:
             result = client.fetch(source)
             parsed = parse_feed(result.body, source, max_items=1000)
-        except Exception:
+        except DiscoveryError:
             # Feed failures are isolated; no upstream body or error enters output.
             continue
         for item_index, item in enumerate(parsed.items):
@@ -77,9 +75,10 @@ def generate(client: HttpClient, clock=lambda: datetime.now(UTC)) -> list[dict[s
     output: list[dict[str, str]] = []
     seen: set[str] = set()
     for _, _, _, publisher, url in candidates:
-        if url in seen:
+        identity = url.rstrip("/")
+        if identity in seen:
             continue
-        seen.add(url)
+        seen.add(identity)
         output.append({"label": "SATIRE", "publisher": publisher, "url": url})
         if len(output) == 5:
             break

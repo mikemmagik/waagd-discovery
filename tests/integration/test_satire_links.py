@@ -3,6 +3,8 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
+from waagd_discovery.models import DiscoveryError
+
 SPEC = importlib.util.spec_from_file_location(
     "satire_links", Path(__file__).parents[2] / "scripts" / "satire-links.py"
 )
@@ -93,7 +95,7 @@ def test_rejects_malformed_offhost_insecure_future_stale_duplicate_and_sensitive
                 ("https://theonion.com/dup?other=2", recent, "x"),
             ),
             satire.SOURCES[1].url: b"not xml",
-            satire.SOURCES[2].url: RuntimeError("offline"),
+            satire.SOURCES[2].url: DiscoveryError("offline"),
         }
     )
     assert satire.generate(client, lambda: NOW) == [
@@ -101,17 +103,40 @@ def test_rejects_malformed_offhost_insecure_future_stale_duplicate_and_sensitive
     ]
 
 
+def test_only_article_paths_and_one_identity_per_slug() -> None:
+    onion, second, third = satire.SOURCES
+    date = "Mon, 14 Dec 2026 12:00:00 GMT"
+    rejected = ["/", "/feed/", "/../story", "/bad path", "/%00", "//other", ":/story", "/a\\b"]
+    client = FakeClient(
+        {
+            onion.url: feed(
+                *(("https://theonion.com" + path, date, "x") for path in rejected),
+                ("https://theonion.com/story/", date, "x"),
+                ("https://theonion.com/story", date, "x"),
+            ),
+            second.url: feed(),
+            third.url: feed(),
+        }
+    )
+    assert satire.generate(client, lambda: NOW) == [
+        {"label": "SATIRE", "publisher": "The Onion", "url": "https://theonion.com/story/"}
+    ]
+    assert client.calls == [source.url for source in satire.SOURCES]
+
+
 def test_caps_at_five_and_handles_empty_or_failed_feeds() -> None:
     onion, beaverton, mash = satire.SOURCES
     date = "Thu, 17 Dec 2026 11:00:00 GMT"
     many = feed(*[(f"https://theonion.com/{i}", date, str(i)) for i in range(8)])
-    client = FakeClient({onion.url: many, beaverton.url: RuntimeError("offline"), mash.url: feed()})
+    client = FakeClient(
+        {onion.url: many, beaverton.url: DiscoveryError("offline"), mash.url: feed()}
+    )
     result = satire.generate(client, lambda: NOW)
     assert len(result) == 5
     assert [item["url"] for item in result] == [f"https://theonion.com/{i}" for i in range(5)]
     assert (
         satire.generate(
-            FakeClient({s.url: RuntimeError("offline") for s in satire.SOURCES}), lambda: NOW
+            FakeClient({s.url: DiscoveryError("offline") for s in satire.SOURCES}), lambda: NOW
         )
         == []
     )
