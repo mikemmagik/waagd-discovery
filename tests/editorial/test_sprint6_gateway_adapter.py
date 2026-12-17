@@ -160,6 +160,8 @@ def fake_cli(
         "assert b'the trusted host builds editorial-decision-v1' in message\n"
         "assert b'Editorial request JSON:' in message\n"
         "assert b'Output contract: return JSON only' in message\n"
+        "assert b'Never present parody as evidence' in message\n"
+        "assert b'never victims' in message\n"
         "assert b'Required keys: satirical_angle, headline, summary, article' in message\n"
         "assert b'WAAGD style: write sharp, dry, intelligent, deadpan ' "
         "b'absurdist satire' in message\n"
