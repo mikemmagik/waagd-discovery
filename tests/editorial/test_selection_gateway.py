@@ -77,6 +77,12 @@ def test_gateway_selector_accepts_bounded_choices(tmp_path: Path, count: int) ->
     assert selected.selected == keys
 
 
+def test_satire_gateway_rejects_missing_free_route(tmp_path: Path) -> None:
+    selector = GatewaySelector(GatewayEditor(executable(tmp_path, ["{}"])))
+    with pytest.raises(EditorialError, match="selection_attestation_missing"):
+        selector.select_satire(shortlist())
+
+
 def test_gateway_selector_uses_configured_editor_timeout(tmp_path: Path) -> None:
     timeouts = tmp_path / "timeouts"
     keys = [item["candidate_key"] for item in shortlist().shortlist[:1]]

@@ -6,6 +6,7 @@ import os
 import re
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,7 @@ from defusedxml import ElementTree
 from waagd_discovery.bridge import io
 from waagd_discovery.collectors.rss import parse_feed
 from waagd_discovery.editorial.selection import SelectionResult, accept_selection
+from waagd_discovery.editorial.selection_gateway import GatewaySelector
 from waagd_discovery.editorial.topics import eligible
 from waagd_discovery.models import DiscoveryError, Source
 
@@ -34,6 +36,14 @@ def _excerpt(text: str) -> str:
     return prefix.rpartition(" ")[0] + "…" if " " in prefix else ""
 
 
+class _Image(HTMLParser):
+    src = ""
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "img" and not self.src:
+            self.src = dict(attrs).get("src") or ""
+
+
 def _cards(raw: bytes, key: str, now: datetime) -> list[dict[str, str]]:
     publisher, host = OUTLETS[key]
     source = Source(key, publisher, f"https://{host}/feed/")
@@ -47,12 +57,21 @@ def _cards(raw: bytes, key: str, now: datetime) -> list[dict[str, str]]:
             if image is not None:
                 images[link] = image.get("url", "") if link not in images else ""
                 break
+        else:
+            parser = _Image()
+            parser.feed(
+                entry.findtext("{http://purl.org/rss/1.0/modules/content/}encoded")
+                or entry.findtext("description")
+                or ""
+            )
+            images[link] = parser.src if link not in images else ""
     cards = []
     for item in parsed.items:
         title, text, date = item.title, item.description, item.published_at
         url = re.split(r"[?#]", item.original_url, maxsplit=1)[0]
-        image_url = images.get(item.original_url, "")
+        image_url = images.get(item.original_url, "").partition("?")[0]
         domain = re.escape(host.removeprefix("www."))
+        prefix = r"(?:(?:www|cdn)\.)?" if key == "mash" else r"(?:www\.)?"
         if (
             not date
             or not timedelta(0) <= now - date <= timedelta(hours=72)
@@ -66,7 +85,7 @@ def _cards(raw: bytes, key: str, now: datetime) -> list[dict[str, str]]:
             )
             or url.split("/")[3].lower() in {"tag", "category", "author", "feed"}
             or not re.fullmatch(
-                rf"https://(?:www\.)?{domain}/(?:[\w-]+/)*[\w-]+\.(?:jpg|jpeg|png|webp)",
+                rf"https://{prefix}{domain}/(?:[\w-]+/)*[\w-]+\.(?:jpg|jpeg|png|webp)",
                 image_url,
                 re.ASCII,
             )
@@ -89,6 +108,16 @@ def _cards(raw: bytes, key: str, now: datetime) -> list[dict[str, str]]:
             }
         )
     return cards
+
+
+def choose_with_gateway(
+    feeds: Path, now: datetime, selector: GatewaySelector
+) -> list[dict[str, str]]:
+    def select(payload: dict[str, Any]) -> object:
+        choice = selector.select_satire(SelectionResult(payload["candidates"], [], {}))
+        return {"schema_version": 1, "selected_candidate_keys": choice.selected}
+
+    return choose(feeds, now, select)
 
 
 def choose(

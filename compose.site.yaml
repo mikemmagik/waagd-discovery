@@ -7,6 +7,8 @@ services:
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
     networks: [paired]
+    depends_on:
+      daily: {condition: service_healthy}
     ports: ['127.0.0.1:${WAAGD_LOCAL_PORT:-18371}:8080']
     volumes:
       - out:/out:ro

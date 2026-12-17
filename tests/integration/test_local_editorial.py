@@ -43,6 +43,13 @@ def test_satire_selection(tmp_path: Path) -> None:
     assert result[0]["summary"] == "A robot lampoons office life."
     assert result[0]["publisher"] == "The Onion"
     assert result[0]["image_url"] == "https://theonion.com/img/robot.jpg"
+    embedded = feed.replace(
+        b'<enclosure url="https://theonion.com/img/robot.jpg" type="image/jpeg"/>',
+        b'<content:encoded xmlns:content="http://purl.org/rss/1.0/modules/content/">'
+        b'<![CDATA[<img src="https://theonion.com/img/robot.jpg?w=640">]]></content:encoded>',
+    )
+    (tmp_path / "onion.xml").write_bytes(embedded)
+    assert choose(tmp_path, NOW, first) == result
     for keys in ([], ["foreign"], [[]]):
         reply = {"schema_version": 1, "selected_candidate_keys": keys}
         assert not choose(tmp_path, NOW, lambda _, response=reply: response)
