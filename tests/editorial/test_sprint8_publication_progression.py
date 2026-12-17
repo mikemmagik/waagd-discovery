@@ -57,6 +57,7 @@ def _store(path: Path) -> Path:
     return path
 
 
+@pytest.mark.usefixtures("publication_clock")
 def test_two_deliveries_advance_only_after_site_receipt(tmp_path: Path) -> None:
     path = _store(tmp_path.resolve() / "store" / "editorial.sqlite3")
     clock = datetime.now(UTC).isoformat()
@@ -75,6 +76,7 @@ def test_two_deliveries_advance_only_after_site_receipt(tmp_path: Path) -> None:
         assert prepare_next_publication(store, policy=_policy(), clock=clock) is None
 
 
+@pytest.mark.usefixtures("publication_clock")
 def test_interrupted_submission_requires_receipt_reconciliation(tmp_path: Path) -> None:
     path = _store(tmp_path.resolve() / "store" / "editorial.sqlite3")
     clock = datetime.now(UTC).isoformat()
@@ -95,6 +97,7 @@ def test_interrupted_submission_requires_receipt_reconciliation(tmp_path: Path) 
         assert prepare_next_publication(store, policy=_policy(), clock=clock) is not None
 
 
+@pytest.mark.usefixtures("publication_clock")
 def test_known_failure_never_changes_identity_and_does_not_block_next_story(tmp_path: Path) -> None:
     path = _store(tmp_path.resolve() / "store" / "editorial.sqlite3")
     clock = datetime.now(UTC).isoformat()

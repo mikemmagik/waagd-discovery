@@ -40,6 +40,7 @@ def _delivery(root: Path) -> PublicationDelivery:
     )
 
 
+@pytest.mark.usefixtures("publication_clock")
 def test_cycle_runs_sanitized_upstream_then_delivers(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("SITE_TEST_SECRET", "never-forwarded")
     cycle = AutonomousCycle((_stage(tmp_path, "completed"),), _delivery(tmp_path))

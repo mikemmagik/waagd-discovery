@@ -140,6 +140,7 @@ def test_tampered_v2_provenance_is_rejected() -> None:
         validate_publication_intent(intent)
 
 
+@pytest.mark.usefixtures("publication_clock")
 def test_independently_verified_route_remains_v1() -> None:
     ready = verified_decision("READY_FOR_REVIEW")
     ready["risks"] = []

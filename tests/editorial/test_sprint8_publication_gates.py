@@ -7,6 +7,7 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pytest
 from test_independent_contracts import NOW
 from test_sprint8_publication_progression import _policy, _store
 
@@ -30,6 +31,7 @@ def _path(tmp_path: Path) -> Path:
     return _store(tmp_path.resolve() / "store" / "editorial.sqlite3")
 
 
+@pytest.mark.usefixtures("publication_clock")
 def test_acknowledged_complete_delivery_exposes_only_ready_candidates(tmp_path: Path) -> None:
     path = _path(tmp_path)
     with EditorialStore(path, simulation=False, readonly=True) as store:
@@ -104,6 +106,7 @@ def test_delivery_cannot_submit_when_shared_export_gate_is_closed(tmp_path: Path
     assert importer.calls == 0
 
 
+@pytest.mark.usefixtures("publication_clock")
 def test_preexisting_pending_job_cannot_bypass_a_later_ack_hold(tmp_path: Path) -> None:
     path = _path(tmp_path)
     with EditorialStore(path, simulation=False) as store:
@@ -123,6 +126,7 @@ def test_preexisting_pending_job_cannot_bypass_a_later_ack_hold(tmp_path: Path) 
         assert store.publication_job() is not None
 
 
+@pytest.mark.usefixtures("publication_clock")
 def test_pending_job_is_bound_to_its_original_delivery(tmp_path: Path) -> None:
     """A later ACK for the same revisions cannot revive a held Site job."""
 

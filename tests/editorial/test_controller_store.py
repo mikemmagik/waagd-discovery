@@ -639,6 +639,7 @@ def test_controller_canonical_url_duplicate_never_reaches_editor_twice(tmp_path)
     assert len(rows(controller, "decisions")) == len(value["candidates"])
 
 
+@pytest.mark.usefixtures("publication_clock")
 def test_selected_trusted_candidates_alone_reach_idempotent_v2_export(tmp_path):
     controller, _, _, _, value = trusted_setup(tmp_path, count=8, selected=3)
 

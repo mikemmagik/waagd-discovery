@@ -55,6 +55,7 @@ def test_default_policy_blocks_automatic_publication(tmp_path: Path) -> None:
         assert exportable(store) == []
 
 
+@pytest.mark.usefixtures("publication_clock")
 def test_verified_ready_decision_exports_exact_idempotent_intent(tmp_path: Path) -> None:
     path = _store(tmp_path.resolve() / "store" / "editorial.sqlite3")
     with EditorialStore(path, simulation=False, readonly=True) as store:
@@ -100,6 +101,7 @@ def test_risk_or_unknown_claim_blocks_auto_export(tmp_path: Path) -> None:
         assert exportable(store, policy=_policy()) == []
 
 
+@pytest.mark.usefixtures("publication_clock")
 def test_export_is_private_atomic_and_rejects_simulation_store(tmp_path: Path) -> None:
     path = _store(tmp_path.resolve() / "store" / "editorial.sqlite3")
     output = tmp_path.resolve() / "publisher" / "publication-intent.json"
@@ -153,6 +155,7 @@ def test_private_policy_is_explicit_and_default_remains_deny_all(tmp_path: Path)
         load_publication_policy(path)
 
 
+@pytest.mark.usefixtures("publication_clock")
 def test_delivery_id_is_not_in_stable_editorial_identity() -> None:
     from waagd_discovery.editorial.publication import _payload
 
