@@ -13,6 +13,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from waagd_discovery.editorial.contracts import make_request
+from waagd_discovery.editorial.fidelity import require_source_fidelity
 from waagd_discovery.editorial.publication import export_file
 from waagd_discovery.editorial.publication_policy import PublicationPolicy
 from waagd_discovery.editorial.store import EditorialStore
@@ -117,12 +118,20 @@ def main() -> int:
         with EditorialStore(store_path, simulation=False) as store:
             store.register(envelope, now.isoformat())
             store.save_verification(key, 1, verification, now.isoformat())
+            delivery = envelope["delivery_id"]
+            attempt = store.start_attempt(delivery, key, "fidelity", now.isoformat())
+            require_source_fidelity(request, decision)
+            store.finish_attempt(attempt, now.isoformat())
             store.save_decision(key, 1, request, decision, envelope["delivery_id"], now.isoformat())
-        export_file(
+            # Model the offline Bridge receipt only in this disposable store.
+            store.acknowledged(delivery, now.isoformat())
+        result = export_file(
             store_path,
             args.output.resolve(),
             policy=PublicationPolicy(automatic_enabled=True),
         )
+        if result["status"] != "exported" or not args.output.is_file():
+            raise SystemExit("Fixture did not export a publication intent")
     return 0
 
 
