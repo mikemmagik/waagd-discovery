@@ -49,6 +49,17 @@ def _store(path: Path, *, status: str = "VERIFIED", ready: bool = True) -> Path:
     return path
 
 
+def test_publication_freshness_includes_only_the_closed_policy_window() -> None:
+    policy = PublicationPolicy(automatic_enabled=True)
+    published = NOW.isoformat()
+    tick = timedelta(microseconds=1)
+    assert not policy.permits(published, now=NOW - tick)
+    assert policy.permits(published, now=NOW)
+    assert policy.permits(published, now=NOW + policy.maximum_age)
+    assert not policy.permits(published, now=NOW + policy.maximum_age + tick)
+    assert not PublicationPolicy().permits(published, now=NOW)
+
+
 def test_default_policy_blocks_automatic_publication(tmp_path: Path) -> None:
     path = _store(tmp_path.resolve() / "store" / "editorial.sqlite3")
     with EditorialStore(path, simulation=False, readonly=True) as store:
