@@ -5,6 +5,9 @@
 !uv.lock
 !src/
 !src/**
+!ops/local/daily.py
+!ops/local/gateway.py
+!ops/local/fixtures/onion.xml.in
 !config/
 !config/sources.yaml
 !config/filter.yaml

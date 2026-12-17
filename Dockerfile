@@ -37,6 +37,8 @@ RUN groupadd --gid 10001 discovery \
     && chmod 0755 /app/config
 WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
+COPY ops/local/daily.py ops/local/gateway.py /ops/
+COPY ops/local/fixtures/onion.xml.in /fixture-input/
 COPY --chown=0:10001 --chmod=0440 config/sources.yaml config/filter.yaml config/backup.yaml config/scheduler.yaml config/handoff.yaml config/trusted_publishers.yaml ./config/
 USER 10001:10001
 ENTRYPOINT ["waagd-discovery"]

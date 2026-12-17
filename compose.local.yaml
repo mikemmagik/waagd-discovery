@@ -1,11 +1,8 @@
 services:
-  discovery:
-    profiles: [disabled]
   gateway:
-    image: python:3.13.16-slim-bookworm
-    command: [python, /ops/gateway.py]
-    volumes:
-      - './ops/local:/ops:ro'
+    image: ${WAAGD_LOCAL_DISCOVERY_IMAGE:?build the Discovery image first}
+    pull_policy: never
+    entrypoint: [python, /ops/gateway.py]
     networks: [local-internal]
     read_only: true
     user: '10001:10001'
@@ -13,12 +10,12 @@ services:
     security_opt: ['no-new-privileges:true']
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=2)"]
-      interval: 10s
+      interval: 3s
       timeout: 3s
       retries: 3
   daily:
-    image: waagd-discovery:local
-    build: {context: .}
+    image: ${WAAGD_LOCAL_DISCOVERY_IMAGE:?build the Discovery image first}
+    pull_policy: never
     user: '10001:10001'
     init: true
     read_only: true
@@ -28,10 +25,7 @@ services:
     command: [/ops/daily.py]
     depends_on:
       gateway: {condition: service_healthy}
-    environment: {PYTHONPATH: /app/src}
     volumes:
-      - './ops/local:/ops:ro'
-      - './ops/local/fixtures:/fixture-input:ro'
       - 'local-data:/data'
       - 'local-state:/state'
       - 'feeds:/feeds'
@@ -39,11 +33,11 @@ services:
     networks: [local-internal]
     healthcheck:
       test: [CMD, python, -c, "import pathlib,sys; sys.exit(0 if pathlib.Path('/data/discovery.sqlite3').exists() and pathlib.Path('/feeds/onion.xml').exists() else 1)"]
-      interval: 30s
+      interval: 5s
       timeout: 5s
       retries: 3
       start_period: 20s
-    restart: unless-stopped
+    restart: 'no'
 volumes:
   local-data:
   local-state:

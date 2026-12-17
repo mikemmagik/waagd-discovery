@@ -43,10 +43,10 @@ def init_db():
     config = Path("/state/sources.yaml")
     config.write_text(
         "sources:\n"
-        "  - id: fixture_onion\n"
-        "    name: The Onion fixture\n"
+        "  - id: fixture_news\n"
+        "    name: Offline news fixture\n"
         "    type: rss\n"
-        "    url: http://fixtures.invalid/onion.xml\n"
+        "    url: https://fixtures.invalid/news.xml\n"
         "    enabled: true\n",
         encoding="utf8",
     )
@@ -69,7 +69,8 @@ def run_cycle():
         return False
     stamp = dt.datetime.now(dt.UTC).strftime("%Y-%m-%d")
     tmp = STATE.with_suffix(".tmp")
-    subprocess.run(CLI, check=True)
+    prepare_fixtures()
+    subprocess.run(CLI, check=True, timeout=90)
     tmp.write_text(stamp + "\n", encoding="ascii")
     os.replace(tmp, STATE)
     return True
@@ -79,7 +80,6 @@ if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     Path("/state").mkdir(exist_ok=True)
     FEEDS.mkdir(exist_ok=True)
-    prepare_fixtures()
     init_db()
     today = dt.datetime.now(dt.UTC).strftime("%Y-%m-%d")
     last = STATE.read_text().strip() if STATE.exists() else ""
