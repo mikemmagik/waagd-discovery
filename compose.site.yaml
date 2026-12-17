@@ -1,0 +1,24 @@
+services:
+  site-import:
+    image: ${WAAGD_LOCAL_SITE_IMAGE:?build the local paired Site image first}
+    pull_policy: never
+    user: '10001:10001'
+    init: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    networks: [paired]
+    ports: ['127.0.0.1:${WAAGD_LOCAL_PORT:-18371}:8080']
+    volumes:
+      - out:/out:ro
+      - local-site-state:/state
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:8080/api/posts').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+    restart: 'no'
+volumes:
+  local-site-state:
+networks:
+  paired:
+    internal: true
