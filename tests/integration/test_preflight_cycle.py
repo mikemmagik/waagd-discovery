@@ -58,3 +58,26 @@ def test_preview_cannot_be_reused_as_guarded_run(tmp_path):
 def test_unrecognized_mode_never_runs(tmp_path):
     with pytest.raises(ValueError):
         cycle(tmp_path, NOW, "unknown", pytest.fail)
+
+
+@pytest.mark.parametrize("available", [0, 1])
+def test_source_outage_does_not_poison_next_day(tmp_path, monkeypatch, available):
+    from waagd_discovery import feed_stage
+    from waagd_discovery.local_editorial import choose
+
+    metrics = {"fetched": available, "failed": 2 - available}
+    monkeypatch.setattr(feed_stage, "collect", lambda *_: metrics)
+    calls = []
+
+    def run(cmd, **kwargs):
+        calls.append(cmd)
+        if cmd[3] == "collect":
+            assert feed_stage.main(cmd[3:]) == 0
+            assert cycle(tmp_path, NOW, "preview", pytest.fail) == "uncertain"
+        else:
+            feeds = tmp_path / cmd[cmd.index("--feeds") + 1]
+            assert choose(feeds, NOW, lambda _: pytest.fail("unexpected call")) == []
+
+    assert cycle(tmp_path, NOW, "preview", run) == "complete"
+    assert cycle(tmp_path, NOW.replace(day=19), "preview", run) == "complete"
+    assert len(calls) == 4

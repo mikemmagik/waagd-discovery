@@ -1055,6 +1055,14 @@ def test_gateway_reports_schema_path_without_model_reply_content(tmp_path: Path)
     assert "7" not in str(raised.value)
 
 
+def test_zero_budget_rejects_positive_cost(tmp_path: Path) -> None:
+    with pytest.raises(EditorialError, match="gateway_cost_unverified"):
+        GatewayEditor(
+            fake_cli(tmp_path, envelope()),
+            budget_policy=GatewayBudgetPolicy(max_reported_cost_usd=0),
+        ).evaluate(request())
+
+
 def test_cost_and_schema_fail_closed(tmp_path: Path) -> None:
     with pytest.raises(EditorialError, match="gateway_request_too_large"):
         GatewayEditor(

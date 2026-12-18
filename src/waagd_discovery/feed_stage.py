@@ -37,10 +37,11 @@ def collect(feeds: Path, client: Any) -> dict[str, int]:
                 result = client.fetch(source)
                 if result.status_code != 200 or not result.body:
                     raise DiscoveryError("feed_unavailable")
-                io.atomic_write(directory, name, result.body)
-                fetched += 1
             except (DiscoveryError, httpx.HTTPError, OSError, ValueError):
                 failed += 1
+                continue
+            io.atomic_write(directory, name, result.body)
+            fetched += 1
     finally:
         os.close(directory)
     return {"fetched": fetched, "failed": failed}
@@ -98,6 +99,7 @@ def main(argv: list[str] | None = None) -> int:
     subparsers = parser.add_subparsers(dest="command", required=True)
     collect_parser = subparsers.add_parser("collect")
     collect_parser.add_argument("--feeds", type=Path, required=True)
+    collect_parser.add_argument("--allow-source-outage", action="store_true")
     select_parser = subparsers.add_parser("select")
     select_parser.add_argument("--feeds", type=Path, required=True)
     select_parser.add_argument("--out", type=Path, required=True)
@@ -124,7 +126,7 @@ def main(argv: list[str] | None = None) -> int:
         print("feed-stage failed", file=sys.stderr)
         return 1
     print("feed-stage " + " ".join(f"{key}={value}" for key, value in metrics.items()))
-    return 1 if metrics.get("failed", 0) else 0
+    return 1 if metrics.get("failed", 0) and not args.allow_source_outage else 0
 
 
 if __name__ == "__main__":

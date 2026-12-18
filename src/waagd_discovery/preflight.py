@@ -48,7 +48,8 @@ def cycle(state: Path, now: datetime, mode: str, run: Callable[..., object]) -> 
     feeds.mkdir(mode=0o700)
     stage = [sys.executable, "-m", "waagd_discovery.feed_stage"]
     inputs = ["--feeds", str(feeds)]
-    run([*stage, "collect", *inputs], check=True, timeout=120)
+    # Only fresh successful files are eligible. Empty inputs never invoke the model.
+    run([*stage, "collect", *inputs, "--allow-source-outage"], check=True, timeout=120)
     if (state / "PAUSE").exists():
         return "uncertain"
     if mode == "guarded":
