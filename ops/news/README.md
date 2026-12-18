@@ -14,8 +14,8 @@ docker compose -p waagdnewsprobe -f compose.news.yaml up -d --pull never
 docker compose -p waagdnewsprobe -f compose.news.yaml logs --no-color collector
 ```
 
-The 10-second interval exists only to make this isolated exercise bounded; do
-not apply it to an operator scheduler. The container runs nonroot with a
+The collector runs every 30 minutes with a 15-second heartbeat.
+The container runs nonroot with a
 read-only root filesystem, dropped capabilities, no-new-privileges and bounded
 resources. `WAAGD_LOCAL_DISCOVERY_IMAGE` may select another already-local image;
 Compose always uses `pull_policy: never`.

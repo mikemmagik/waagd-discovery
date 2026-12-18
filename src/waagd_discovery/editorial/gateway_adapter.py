@@ -131,7 +131,7 @@ class GatewayBudgetPolicy:
                     not isinstance(self.max_reported_cost_usd, (int, float))
                     or isinstance(self.max_reported_cost_usd, bool)
                     or not math.isfinite(self.max_reported_cost_usd)
-                    or self.max_reported_cost_usd <= 0
+                    or self.max_reported_cost_usd < 0
                 )
             )
         ):

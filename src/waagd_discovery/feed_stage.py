@@ -26,7 +26,7 @@ _SOURCES = (
 
 
 def collect(feeds: Path, client: Any) -> dict[str, int]:
-    """Write each successful fixed feed atomically and remove stale failures."""
+    """Write each successful fixed feed atomically in an empty directory."""
     directory = io.open_directory(feeds.absolute(), create=True)
     fetched = failed = 0
     try:
@@ -112,7 +112,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.openclaw,
                 required_model_route="openrouter/openrouter/free",
                 retry_format_once=False,
-                budget_policy=GatewayBudgetPolicy(max_reported_cost_usd=5e-324),
+                budget_policy=GatewayBudgetPolicy(max_reported_cost_usd=0),
             )
             metrics = select(
                 args.feeds,

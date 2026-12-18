@@ -109,3 +109,9 @@ def test_select_rejects_wrong_model_route_before_spooling(tmp_path: Path, monkey
     with pytest.raises(ValueError):
         select(feeds, out, WrongRoute(), now=datetime(2026, 12, 18, tzinfo=UTC))
     assert list(out.iterdir()) == []
+
+
+def test_strict_free_policy() -> None:
+    from waagd_discovery.editorial.gateway_adapter import GatewayBudgetPolicy
+
+    assert GatewayBudgetPolicy(max_reported_cost_usd=0).max_reported_cost_usd == 0
