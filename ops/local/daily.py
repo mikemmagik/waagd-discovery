@@ -35,8 +35,7 @@ def prepare_fixtures():
         "<?xml version='1.0'?><rss version='2.0'><channel>"
         "<title>Empty offline fixture</title></channel></rss>"
     )
-    for name in ("beaverton", "mash"):
-        (FEEDS / f"{name}.xml").write_text(empty, encoding="utf8")
+    (FEEDS / "mash.xml").write_text(empty, encoding="utf8")
 
 
 def init_db():

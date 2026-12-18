@@ -42,8 +42,16 @@ class FakeClient:
         return type("Result", (), {"body": result})()
 
 
+def test_only_active_satire_outlets_are_polled() -> None:
+    from waagd_discovery.local_editorial import OUTLETS
+
+    expected = {"theonion.com", "www.thedailymash.co.uk"}
+    assert {host for _, host in OUTLETS.values()} == expected
+    assert {source.host for source in satire.SOURCES} == expected
+
+
 def test_outputs_only_fixed_label_and_static_source_newest_first() -> None:
-    onion, beaverton, mash = satire.SOURCES
+    onion, mash = satire.SOURCES
     client = FakeClient(
         {
             onion.url: feed(
@@ -54,11 +62,9 @@ def test_outputs_only_fixed_label_and_static_source_newest_first() -> None:
                 ),
                 ("https://theonion.com/new/", "Thu, 17 Dec 2026 11:00:00 GMT", "hostile news"),
             ),
-            beaverton.url: feed(
-                ("https://www.thebeaverton.com/story/", "Thu, 17 Dec 2026 10:00:00 GMT", "x")
-            ),
             mash.url: feed(
-                ("https://www.thedailymash.co.uk/article/", "Thu, 17 Dec 2026 09:00:00 GMT", "x")
+                ("https://www.thedailymash.co.uk/story/", "Thu, 17 Dec 2026 10:00:00 GMT", "x"),
+                ("https://www.thedailymash.co.uk/article/", "Thu, 17 Dec 2026 09:00:00 GMT", "x"),
             ),
         }
     )
@@ -67,8 +73,8 @@ def test_outputs_only_fixed_label_and_static_source_newest_first() -> None:
         {"label": "SATIRE", "publisher": "The Onion", "url": "https://theonion.com/new/"},
         {
             "label": "SATIRE",
-            "publisher": "The Beaverton",
-            "url": "https://www.thebeaverton.com/story/",
+            "publisher": "The Daily Mash",
+            "url": "https://www.thedailymash.co.uk/story/",
         },
         {
             "label": "SATIRE",
@@ -80,7 +86,7 @@ def test_outputs_only_fixed_label_and_static_source_newest_first() -> None:
 
 
 def test_rejects_malformed_offhost_insecure_future_stale_duplicate_and_sensitive() -> None:
-    onion, _, _ = satire.SOURCES
+    onion, mash = satire.SOURCES
     recent = "Thu, 17 Dec 2026 11:00:00 GMT"
     client = FakeClient(
         {
@@ -94,8 +100,7 @@ def test_rejects_malformed_offhost_insecure_future_stale_duplicate_and_sensitive
                 ("https://theonion.com/dup?tracking=1#top", recent, "x"),
                 ("https://theonion.com/dup?other=2", recent, "x"),
             ),
-            satire.SOURCES[1].url: b"not xml",
-            satire.SOURCES[2].url: DiscoveryError("offline"),
+            mash.url: b"not xml",
         }
     )
     assert satire.generate(client, lambda: NOW) == [
@@ -104,7 +109,7 @@ def test_rejects_malformed_offhost_insecure_future_stale_duplicate_and_sensitive
 
 
 def test_only_article_paths_and_one_identity_per_slug() -> None:
-    onion, second, third = satire.SOURCES
+    onion, second = satire.SOURCES
     date = "Mon, 14 Dec 2026 12:00:00 GMT"
     rejected = ["/", "/feed/", "/../story", "/bad path", "/%00", "//other", ":/story", "/a\\b"]
     client = FakeClient(
@@ -115,7 +120,6 @@ def test_only_article_paths_and_one_identity_per_slug() -> None:
                 ("https://theonion.com/story", date, "x"),
             ),
             second.url: feed(),
-            third.url: feed(),
         }
     )
     assert satire.generate(client, lambda: NOW) == [
@@ -125,12 +129,10 @@ def test_only_article_paths_and_one_identity_per_slug() -> None:
 
 
 def test_caps_at_five_and_handles_empty_or_failed_feeds() -> None:
-    onion, beaverton, mash = satire.SOURCES
+    onion, mash = satire.SOURCES
     date = "Thu, 17 Dec 2026 11:00:00 GMT"
     many = feed(*[(f"https://theonion.com/{i}", date, str(i)) for i in range(8)])
-    client = FakeClient(
-        {onion.url: many, beaverton.url: DiscoveryError("offline"), mash.url: feed()}
-    )
+    client = FakeClient({onion.url: many, mash.url: DiscoveryError("offline")})
     result = satire.generate(client, lambda: NOW)
     assert len(result) == 5
     assert [item["url"] for item in result] == [f"https://theonion.com/{i}" for i in range(5)]

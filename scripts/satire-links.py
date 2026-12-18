@@ -25,7 +25,6 @@ class SatireSource:
 
 SOURCES = (
     SatireSource("The Onion", "https://theonion.com/feed/", "theonion.com"),
-    SatireSource("The Beaverton", "https://www.thebeaverton.com/feed/", "www.thebeaverton.com"),
     SatireSource("The Daily Mash", "https://www.thedailymash.co.uk/feed", "www.thedailymash.co.uk"),
 )
 

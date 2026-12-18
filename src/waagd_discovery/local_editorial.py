@@ -22,7 +22,6 @@ from waagd_discovery.models import DiscoveryError, Source
 
 OUTLETS = {
     "onion": ("The Onion", "theonion.com"),
-    "beaverton": ("The Beaverton", "www.thebeaverton.com"),
     "mash": ("The Daily Mash", "www.thedailymash.co.uk"),
 }
 LOCAL_GATEWAY = "http://gateway:8080/select"
