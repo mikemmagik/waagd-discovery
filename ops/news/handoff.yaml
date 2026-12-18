@@ -1,0 +1,4 @@
+handoff:
+  enabled: true
+  output: /exports/candidates.json
+  limit: 50

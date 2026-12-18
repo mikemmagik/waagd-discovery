@@ -1,0 +1,11 @@
+sources:
+  - id: guardian_technology
+    name: The Guardian Technology
+    type: rss
+    url: https://www.theguardian.com/technology/rss
+    enabled: true
+  - id: bbc_technology
+    name: BBC Technology
+    type: rss
+    url: https://feeds.bbci.co.uk/news/technology/rss.xml
+    enabled: true

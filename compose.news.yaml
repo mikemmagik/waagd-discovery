@@ -1,0 +1,69 @@
+name: waagd-news
+
+services:
+  collector:
+    image: ${WAAGD_LOCAL_DISCOVERY_IMAGE:-waagd-discovery:two-6ab9a11}
+    pull_policy: never
+    user: "10001:10001"
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    environment:
+      WAAGD_DB: /data/discovery.sqlite3
+      WAAGD_SOURCES: /app/config/sources.yaml
+      WAAGD_FILTER: /app/config/filter.yaml
+      WAAGD_BACKUP_POLICY: /app/config/backup.yaml
+      WAAGD_SCHEDULER_CONFIG: /app/config/scheduler.yaml
+      WAAGD_HANDOFF_CONFIG: /app/config/handoff.yaml
+    volumes:
+      - news-data:/data
+      - news-exports:/exports
+      - type: bind
+        source: ./ops/news/sources.yaml
+        target: /app/config/sources.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./config/filter.yaml
+        target: /app/config/filter.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./config/backup.yaml
+        target: /app/config/backup.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./ops/news/scheduler.yaml
+        target: /app/config/scheduler.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./ops/news/handoff.yaml
+        target: /app/config/handoff.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 64
+    stop_grace_period: 30s
+    restart: "no"
+    command: ["scheduler"]
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+volumes:
+  news-data:
+  news-exports:
