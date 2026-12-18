@@ -14,11 +14,17 @@ _CURRENT = re.compile(
 )
 _WORLD = re.compile(r"\b(?:world war(?: (?:iii|3|three))?|ww\s*(?:iii|3))\b")
 _SCENARIO = re.compile(r"\b(?:hypothetical|fictional|imagine|simulat\w*|what if|scenario\w*)\b")
-_TOPIC = re.compile(
+_ENTERTAINMENT = re.compile(
+    r"\b(?:films?|movies?|cinema|superheroes|superhero|trailers?|sequels?|box office|tv series)\b"
+)
+_TECH = re.compile(
     r"\b(?:ai|artificial intelligence|machine learning|algorithms?|robot\w*|automation|"
     r"automated|chatbots?|llms?|openai|chatgpt|tech|technolog\w*|software|hardware|"
     r"comput\w*|quantum|internet|smartphones?|microchips?|semiconductors?|"
-    r"cyber\w+|androids?|self driving|deepfakes?|digital|data cent(?:er|re)s?|"
+    r"cyber\w+|androids?|self driving|deepfakes?|digital|data cent(?:er|re)s?)\b"
+)
+_DOOM = re.compile(
+    r"\b(?:"
     r"doomsday|extinction|apocalyp\w*|existential (?:risk|threat)|armageddon|"
     r"end of (?:the world|humanity|civilization)|asteroid impact|civilization collapse)\b"
 )
@@ -33,4 +39,4 @@ def eligible(title: str | None, description: str | None) -> bool:
         return False
     if _WORLD.search(text):
         return bool(_SCENARIO.search(text))
-    return bool(_TOPIC.search(text))
+    return bool(_TECH.search(text) or (_DOOM.search(text) and not _ENTERTAINMENT.search(text)))
