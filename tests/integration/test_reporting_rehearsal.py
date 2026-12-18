@@ -16,13 +16,18 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "editorial"))
-from test_controller_store import NOW, rows, trusted_setup  # noqa: E402
+from test_controller_store import (
+    NOW,
+    GatewayEditor,
+    fidelity_executable,
+    rows,
+    trusted_setup,
+)  # noqa: E402
 
 from waagd_discovery.bridge import Bridge
 from waagd_discovery.editorial.delivery import PublicationDelivery
 from waagd_discovery.editorial.publication_policy import PublicationPolicy
 from waagd_discovery.editorial.site_import import SiteImportOutcome
-from waagd_discovery.editorial.store import EditorialStore
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from bridge.conftest import sample_export  # noqa: E402
@@ -62,25 +67,25 @@ def publication_clock(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
+def _pass_fidelity(controller, root: Path) -> None:
+    from waagd_discovery.editorial.fidelity import GatewayFidelityReviewer
+
+    response = {"schema_version": 1, "verdict": "PASS", "findings": []}
+    executable = fidelity_executable(root, response)
+    controller.fidelity_reviewer = GatewayFidelityReviewer(GatewayEditor(executable))
+
+
 @pytest.mark.usefixtures("publication_clock")
 def test_selected_reporting_reaches_ack_and_replay_does_not_resubmit(tmp_path: Path) -> None:
     controller, bridge, editor, selector, value = trusted_setup(
         tmp_path, count=8, selected=3, allow_ack=True
     )
+    _pass_fidelity(controller, tmp_path)
     assert controller.process(NOW)["status"] == "acknowledged"
     assert selector.calls == 1
     assert len(editor.calls) == 3
     assert bridge.acks == 1
     assert sum(item["status"] == "selected" for item in rows(controller, "selection_items")) == 3
-
-    with EditorialStore(controller.store_path, simulation=False) as store:
-        for item in rows(controller, "selection_items"):
-            if item["status"] == "selected":
-                attempt = store.start_attempt(
-                    value["delivery_id"], item["candidate_key"], "fidelity", NOW.isoformat()
-                )
-                store.finish_attempt(attempt, NOW.isoformat())
-        store.acknowledged(value["delivery_id"], NOW.isoformat())
 
     site = FakeSite(["created", "duplicate", "created"])
     delivery = _deliver(tmp_path.resolve(), site)
@@ -120,18 +125,9 @@ def test_uncertain_site_receipt_pauses_after_restart_without_resubmission(tmp_pa
     controller, _, editor, selector, value = trusted_setup(
         tmp_path, count=1, selected=1, allow_ack=True
     )
+    _pass_fidelity(controller, tmp_path)
     assert controller.process(NOW)["status"] == "acknowledged"
     assert len(editor.calls) == selector.calls == 1
-    with EditorialStore(controller.store_path, simulation=False) as store:
-        attempt = store.start_attempt(
-            value["delivery_id"],
-            value["candidates"][0]["candidate_key"],
-            "fidelity",
-            NOW.isoformat(),
-        )
-        store.finish_attempt(attempt, NOW.isoformat())
-        store.acknowledged(value["delivery_id"], NOW.isoformat())
-
     first = FakeSite(["uncertain"])
     clock = datetime(2026, 10, 19, 12, tzinfo=UTC)
     assert _deliver(tmp_path.resolve(), first).run(clock) == {
