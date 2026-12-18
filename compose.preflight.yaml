@@ -1,0 +1,17 @@
+# Add to compose.local.yaml + compose.site.yaml in a FRESH test project only.
+# Real public RSS. Synthetic ID selector. No model or public publishing credentials.
+services:
+  daily:
+    command: ['-m', 'waagd_discovery.preflight', 'preview']
+    networks: [local-internal, rss]
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=32m,mode=1777
+    healthcheck:
+      test: [CMD, python, -c, "import datetime,pathlib,sys; p=pathlib.Path('/state') / datetime.datetime.now(datetime.UTC).date().isoformat() / 'complete'; sys.exit(0 if p.exists() and p.read_text() == 'preview' else 1)"]
+      interval: 5s
+      start_period: 120s
+  preview:
+    environment:
+      WAAGD_PREFLIGHT_MEDIA: 'publisher'
+networks:
+  rss: {}

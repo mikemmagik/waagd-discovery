@@ -1,0 +1,4 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+set -o pipefail; git -C "${1:-../site-preflight}" archive f2c4ef88e66ad3b955d06f7d06a47d0585956d4d -- ':(glob)automation/**/*.ts' ':(glob)shared/**/*.ts' automation/package.json | docker run -i -v "$PWD"/ops/preflight/plugin-check.mjs:/check.mjs:ro --pull never --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,size=128m --cap-drop ALL --security-opt no-new-privileges -e HOME=/tmp -e OPENCLAW_STATE_DIR=/tmp/state -v "$PWD"/ops/preflight/editor.json:/editor.json:ro -e OPENCLAW_CONFIG_PATH=/editor.json --entrypoint sh ghcr.io/openclaw/openclaw@sha256:70b8dbd23f8d27a206f43f9828fdebc87289e50d56dc55177354c9270d764026 -c 'set -eu; openclaw config validate --json; mkdir /tmp/site; cd /tmp/site; tar -xf -; cp /check.mjs ./check.mjs; mkdir node_modules; ln -s /app node_modules/openclaw; node check.mjs'

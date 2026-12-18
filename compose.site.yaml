@@ -32,6 +32,8 @@ services:
     entrypoint: [node, -e]
     command:
       - |
+        const images = process.env.WAAGD_PREFLIGHT_MEDIA === 'publisher'
+          ? ' https://theonion.com https://www.theonion.com https://www.thedailymash.co.uk https://thedailymash.co.uk https://cdn.thedailymash.co.uk' : '';
         require('node:http').createServer(async (req,res) => {
           if (req.method !== 'GET') return res.writeHead(405).end();
           try {
@@ -42,7 +44,7 @@ services:
             const body = Buffer.from(await r.arrayBuffer());
             res.writeHead(r.status,{'content-type':r.headers.get('content-type') || 'application/octet-stream',
               'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer',
-              'content-security-policy':"img-src 'self' data:; connect-src 'self'; frame-src 'none'; media-src 'none'"});
+              'content-security-policy':"img-src 'self' data:"+images+"; connect-src 'self'; frame-src 'none'; media-src 'none'; object-src 'none'; script-src 'self' 'unsafe-inline'"});
             res.end(body);
           } catch { res.writeHead(502).end(); }
         }).listen(8080,'0.0.0.0');
