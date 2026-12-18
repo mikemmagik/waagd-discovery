@@ -39,6 +39,31 @@ def test_collect_fetches_only_approved_sources_and_replaces_files(tmp_path: Path
     assert outcome == {"fetched": 2, "failed": 0}
 
 
+@pytest.mark.parametrize("visible", [False, True])
+def test_write_failure_only_skips_definitely_absent_feed(tmp_path, monkeypatch, visible):
+    from waagd_discovery.bridge import io
+
+    write = io.atomic_write
+
+    def fail_first(directory, name, data):
+        if name == "onion.xml":
+            if visible:
+                write(directory, name, data)
+            raise OSError("write failed")
+        write(directory, name, data)
+
+    monkeypatch.setattr(io, "atomic_write", fail_first)
+    client = FakeHttpClient(
+        {"https://theonion.com/feed/": b"first", "https://www.thedailymash.co.uk/feed": b"other"}
+    )
+    if visible:
+        with pytest.raises(OSError):
+            collect(tmp_path, client)
+    else:
+        assert collect(tmp_path, client) == {"fetched": 1, "failed": 1}
+        assert (tmp_path / "mash.xml").read_bytes() == b"other"
+
+
 def test_collect_rejects_existing_files_without_discarding_them(tmp_path: Path) -> None:
     prior = tmp_path / "onion.xml"
     prior.write_text("previous run")

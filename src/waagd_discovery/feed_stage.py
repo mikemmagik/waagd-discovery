@@ -40,7 +40,14 @@ def collect(feeds: Path, client: Any) -> dict[str, int]:
             except (DiscoveryError, httpx.HTTPError, OSError, ValueError):
                 failed += 1
                 continue
-            io.atomic_write(directory, name, result.body)
+            try:
+                io.atomic_write(directory, name, result.body)
+            except OSError:
+                # A post-rename fsync failure leaves uncertain data; never select it.
+                if name in os.listdir(directory):
+                    raise
+                failed += 1
+                continue
             fetched += 1
     finally:
         os.close(directory)
