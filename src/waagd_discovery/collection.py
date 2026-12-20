@@ -30,6 +30,7 @@ def run_once(
     dry_run: bool = False,
     handoff_config: Path | None = None,
     protected_paths: tuple[Path, ...] = (),
+    automatic_control: Path | None = None,
 ) -> dict[str, object]:
     sources = load_sources(sources_path)
     policy = load_policy(policy_path)
@@ -55,6 +56,7 @@ def run_once(
                             config,
                             policy,
                             (sources_path, policy_path, *protected_paths),
+                            automatic_control=automatic_control,
                         )
                     except (
                         DiscoveryError,

@@ -3,6 +3,8 @@
 services:
   daily:
     command: ['-m', 'waagd_discovery.preflight', 'preview']
+    volumes:
+      - automation-control:/control
     networks: [local-internal, rss]
     tmpfs:
       - /tmp:rw,nosuid,nodev,noexec,size=32m,mode=1777

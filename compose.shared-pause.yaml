@@ -1,0 +1,24 @@
+# Opt-in shared-pause rehearsal; include only with a fresh isolated project.
+services:
+  daily:
+    volumes:
+      - automation-control:/control
+  site-import:
+    volumes:
+      - automation-control:/control
+  scheduler:
+    volumes:
+      - automation-control:/control
+  control-init:
+    image: ${WAAGD_LOCAL_DISCOVERY_IMAGE:?build the Discovery image first}
+    pull_policy: never
+    user: '10001:10001'
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    profiles: [provision]
+    entrypoint: [python]
+    command: [-m, waagd_discovery.shared_pause, init, /control/control.sqlite]
+    volumes:
+      - automation-control:/control
+    restart: 'no'

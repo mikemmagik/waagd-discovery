@@ -30,9 +30,9 @@ ENV PATH="/app/.venv/bin:$PATH" \
     WAAGD_TRUSTED_PUBLISHERS=/app/config/trusted_publishers.yaml
 RUN groupadd --gid 10001 discovery \
     && useradd --uid 10001 --gid discovery --no-create-home --shell /usr/sbin/nologin discovery \
-    && mkdir -p /data /exports /backups /app/config /state /feeds /out \
-    && chown discovery:discovery /data /exports /backups /state /feeds /out \
-    && chmod 0700 /data /exports /backups /state /feeds /out \
+    && mkdir -p /data /exports /backups /app/config /state /feeds /out /control \
+    && chown discovery:discovery /data /exports /backups /state /feeds /out /control \
+    && chmod 0700 /data /exports /backups /state /feeds /out /control \
     && chown 0:0 /app/config \
     && chmod 0755 /app/config
 WORKDIR /app

@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseSatireIntent } from '../automation/discovery/satire.ts';
 import { deliver } from './receipt.mjs';
+import { postImporterIntent } from './importer-http.mjs';
 
 const config = '/tmp/waagd-local.json';
 const persist = '/state/d1';
@@ -27,7 +28,7 @@ const worker = await unstable_dev('/app/worker/index.ts', {
   experimental: { disableExperimentalWarning: true, disableDevRegistry: true, watch: false },
 });
 const base = `http://127.0.0.1:${worker.port}`;
-const db = new DatabaseSync('/state/receipts.sqlite');
+const db = new DatabaseSync('/state/receipts.sqlite', { timeout: 5000 });
 createServer(async (req, res) => {
   try {
     if (req.method !== 'GET' || !req.url?.startsWith('/') || req.url.startsWith('//')) {
@@ -44,7 +45,7 @@ createServer(async (req, res) => {
 console.log('Local read-only Site ready');
 for (;;) {
   for (const file of readdirSync('/out').filter(f => /^[a-f0-9]{64}\.json$/.test(f)).sort()) {
-    if (existsSync('/state/PAUSE')) break;
+    if (!existsSync('/control') || existsSync('/control/PAUSE')) break;
     try {
       const fd = openSync('/out/' + file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
       let value;
@@ -55,20 +56,7 @@ for (;;) {
       } finally { closeSync(fd); }
       const post = parseSatireIntent(value, new Date());
       if (file !== value.intent_id + '.json') continue;
-      await deliver(db, value.intent_id, async () => {
-        const response = await fetch(base + '/api/posts', {method: 'POST', redirect: 'error',
-          signal: AbortSignal.timeout(10000), headers: { Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json' }, body: JSON.stringify(post) });
-        if (response.status === 429) return 'held';
-        if (!response.ok) return 'uncertain';
-        const body = await response.json();
-        const data = body?.data;
-        if (!body?.ok || data?.post?.source_item_id !== post.source_item_id || data.post.url !== post.url ||
-            data.post.deleted_at !== null || data.post.title !== post.title || data.post.body !== post.body ||
-            data.post.preview?.image_url !== post.preview.image_url) return 'uncertain';
-        console.log('Local Site receipt:', data.outcome);
-        return data.outcome;
-      }, existsSync('/state/PAUSE'));
+      await deliver(db, value.intent_id, () => postImporterIntent(base, token, post), '/control/control.sqlite');
     } catch { console.warn('Invalid local intent held'); }
   }
   await delay(3000);

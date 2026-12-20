@@ -89,7 +89,12 @@ def _cycle(db: Path, sources_path: Path, policy_path: Path) -> dict[str, object]
     # The same authoritative operation is used by the manual CLI.
     from waagd_discovery.collection import run_once
 
-    return run_once(db, sources_path, policy_path)
+    return run_once(
+        db,
+        sources_path,
+        policy_path,
+        automatic_control=Path("/control/control.sqlite"),
+    )
 
 
 def _never_stop() -> bool:
@@ -216,7 +221,12 @@ def run_scheduler(
         from waagd_discovery.collection import run_once
 
         runtime = SchedulerRuntime(
-            cycle=partial(run_once, handoff_config=handoff_config, protected_paths=protected_paths)
+            cycle=partial(
+                run_once,
+                handoff_config=handoff_config,
+                protected_paths=protected_paths,
+                automatic_control=Path("/control/control.sqlite"),
+            )
         )
     runtime = runtime or SchedulerRuntime()
     db = db.resolve()

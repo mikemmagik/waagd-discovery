@@ -1,6 +1,7 @@
 """Automatic data export stays separate from ingestion, health and raw provenance."""
 
 import json
+import subprocess
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
 from pathlib import Path
@@ -13,6 +14,8 @@ from waagd_discovery.handoff import integration_status, load_handoff_policy
 from waagd_discovery.logging import configure
 from waagd_discovery.models import DiscoveryError, FetchResult
 from waagd_discovery.storage import Repository
+
+ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture
@@ -211,3 +214,162 @@ def test_auto_export_does_not_overwrite_database_directory_or_config(setup):
     result = run(setup)
     assert result["handoff"]["status"] == "error"
     assert sources.read_bytes() == original
+
+
+def test_automated_export_fails_closed_when_shared_authority_is_paused(setup):
+    from waagd_discovery.shared_pause import initialize
+
+    authority = setup[0].parent / "control.sqlite"
+    authority.parent.mkdir(parents=True, exist_ok=True)
+    initialize(authority)
+    result = run(setup, automatic_control=authority)
+
+    assert result["status"] == "success"
+    assert result["handoff"]["status"] == "error"
+    assert result["handoff"]["code"] == "automation_paused"
+    assert not setup[-2].exists()
+
+
+def test_automated_export_proceeds_under_active_shared_authority(setup):
+    from waagd_discovery.shared_pause import command, initialize
+
+    authority = setup[0].parent / "control.sqlite"
+    authority.parent.mkdir(parents=True, exist_ok=True)
+    initialize(authority)
+    command(authority, "resume")
+
+    result = run(setup, automatic_control=authority)
+
+    assert result["handoff"]["status"] == "exported"
+    assert setup[-2].is_file()
+
+
+def test_automated_export_fails_closed_when_authority_is_missing(setup):
+    authority = setup[0].parent / "missing-control.sqlite"
+
+    result = run(setup, automatic_control=authority)
+
+    assert result["handoff"]["status"] == "error"
+    assert not setup[-2].exists()
+
+
+def test_automated_export_pause_waits_for_atomic_export(tmp_path, setup):
+    import sys
+    import time
+
+    from waagd_discovery.shared_pause import command, initialize
+
+    db, _, _, handoff_config, output, _ = setup
+    db.parent.mkdir(parents=True, exist_ok=True)
+    with Repository(db):
+        pass
+    authority = db.parent / "control.sqlite"
+    initialize(authority)
+    command(authority, "resume")
+    entered = tmp_path / "export-entered"
+    release = tmp_path / "export-release"
+    script = "\n".join(
+        [
+            "import sys, time",
+            "from pathlib import Path",
+            "from waagd_discovery import export, handoff",
+            "from waagd_discovery.filtering import FilterPolicy",
+            "from waagd_discovery.storage import Repository",
+            "db, config, authority, entered, release = map(Path, sys.argv[1:])",
+            "original = export.write_json_atomic",
+            "def blocked_write(destination, data):",
+            "    entered.write_text('entered')",
+            "    while not release.exists(): time.sleep(0.01)",
+            "    return original(destination, data)",
+            "export.write_json_atomic = blocked_write",
+            "with Repository(db) as repo:",
+            "    result = handoff.publish(repo, db, config, FilterPolicy(), (),",
+            "                             automatic_control=authority)",
+            "raise SystemExit(0 if result['status'] == 'exported' else 1)",
+        ]
+    )
+    worker = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            script,
+            str(db),
+            str(handoff_config),
+            str(authority),
+            str(entered),
+            str(release),
+        ],
+        cwd=ROOT,
+    )
+    try:
+        deadline = time.monotonic() + 10
+        while not entered.exists() and worker.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert entered.exists()
+        pause = subprocess.Popen(
+            [sys.executable, "-m", "waagd_discovery.shared_pause", "pause", str(authority)],
+            cwd=ROOT,
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        time.sleep(0.1)
+        assert pause.poll() is None
+        release.touch()
+        assert worker.wait(timeout=10) == 0
+        assert pause.wait(timeout=10) == 0
+        assert pause.stdout is not None and pause.stdout.read().strip() == "paused"
+        assert output.is_file()
+    finally:
+        if worker.poll() is None:
+            worker.kill()
+            worker.wait()
+
+
+def test_automated_export_crash_remains_not_quiesced(tmp_path, setup):
+    import sys
+    import time
+
+    from waagd_discovery.shared_pause import command, initialize
+
+    db, _, _, handoff_config, _, _ = setup
+    db.parent.mkdir(parents=True, exist_ok=True)
+    with Repository(db):
+        pass
+    authority = db.parent / "control.sqlite"
+    initialize(authority)
+    command(authority, "resume")
+    accepted = tmp_path / "export-effect-started"
+    script = "\n".join(
+        [
+            "import sys, time",
+            "from pathlib import Path",
+            "from waagd_discovery import export, handoff",
+            "from waagd_discovery.filtering import FilterPolicy",
+            "from waagd_discovery.storage import Repository",
+            "db, config, authority, accepted = map(Path, sys.argv[1:])",
+            "def interrupted_write(*args, **kwargs):",
+            "    accepted.write_text('started')",
+            "    while True: time.sleep(1)",
+            "export.write_json_atomic = interrupted_write",
+            "with Repository(db) as repo:",
+            "    handoff.publish(repo, db, config, FilterPolicy(), (),",
+            "                    automatic_control=authority)",
+        ]
+    )
+    worker = subprocess.Popen(
+        [sys.executable, "-c", script, str(db), str(handoff_config), str(authority), str(accepted)],
+        cwd=ROOT,
+    )
+    try:
+        deadline = time.monotonic() + 10
+        while not accepted.exists() and worker.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert accepted.exists()
+        worker.kill()
+        worker.wait(timeout=10)
+        assert command(authority, "pause") == "not_quiesced"
+        assert accepted.read_text() == "started"
+    finally:
+        if worker.poll() is None:
+            worker.kill()
+            worker.wait()

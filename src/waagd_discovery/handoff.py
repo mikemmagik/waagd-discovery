@@ -15,6 +15,7 @@ import yaml
 from waagd_discovery.export import export_candidates, write_json_atomic
 from waagd_discovery.filtering import FilterPolicy
 from waagd_discovery.models import DiscoveryError
+from waagd_discovery.shared_pause import export_local_handoff
 from waagd_discovery.storage import Repository
 
 
@@ -102,12 +103,25 @@ def publish(
     config: Path,
     policy: FilterPolicy,
     protected: tuple[Path, ...],
+    *,
+    automatic_control: Path | None = None,
 ) -> dict[str, object]:
     handoff = load_handoff_policy(config)
     if not handoff.enabled:
         return {"status": "disabled"}
     validate_target(db, handoff.output, (config, *protected))
-    count = export_candidates(repository, handoff.output, handoff.limit, policy=policy)
+    if automatic_control is None:
+        count = export_candidates(repository, handoff.output, handoff.limit, policy=policy)
+    else:
+        try:
+            local_count = export_local_handoff(
+                automatic_control, repository, handoff.output, handoff.limit, policy
+            )
+            if local_count is None:
+                raise DiscoveryError("automation_paused")
+            count = local_count
+        except (OSError, RuntimeError, ValueError) as error:
+            raise DiscoveryError("automation_control_unavailable") from error
     return {"status": "exported", "candidates": count}
 
 
