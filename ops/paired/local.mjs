@@ -44,7 +44,7 @@ createServer(async (req, res) => {
 console.log('Local read-only Site ready');
 for (;;) {
   for (const file of readdirSync('/out').filter(f => /^[a-f0-9]{64}\.json$/.test(f)).sort()) {
-    if (existsSync('/state/PAUSE')) break;
+    if (!existsSync('/control') || existsSync('/control/PAUSE')) break;
     try {
       const fd = openSync('/out/' + file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
       let value;
@@ -68,7 +68,7 @@ for (;;) {
             data.post.preview?.image_url !== post.preview.image_url) return 'uncertain';
         console.log('Local Site receipt:', data.outcome);
         return data.outcome;
-      }, existsSync('/state/PAUSE'));
+      }, '/control/control.sqlite');
     } catch { console.warn('Invalid local intent held'); }
   }
   await delay(3000);

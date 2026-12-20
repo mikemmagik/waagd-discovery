@@ -12,6 +12,7 @@ services:
     volumes:
       - out:/out:ro
       - local-site-state:/state
+      - automation-control:/control
     healthcheck:
       test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:8080/api/posts').then(r=>process.exit(r.ok?0:1))"]
       interval: 10s
@@ -51,6 +52,7 @@ services:
     restart: 'no'
 volumes:
   local-site-state:
+  automation-control:
 networks:
   loopback: {}
   paired:

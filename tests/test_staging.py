@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from bridge.helpers import NOW, export_document
 
-from waagd_discovery import staging
+from waagd_discovery import staging, staging_cli
 from waagd_discovery.models import DiscoveryError
 from waagd_discovery.staging import _active, load_config, set_activation, snapshot
 
@@ -63,6 +63,30 @@ def _config(root: Path) -> Path:
     return path
 
 
+def test_staging_cli_holds_subprocess_entrypoints_without_containment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config_path = _config(tmp_path.resolve() / "private")
+    config = load_config(config_path)
+    active_export = Path(config["paths"]["active_export"])
+    active_export.write_text(json.dumps(export_document()))
+    active_export.chmod(0o600)
+    calls: list[list[str]] = []
+    monkeypatch.setattr(staging, "_stage_result", lambda argv, *_: calls.append(argv) or {})
+
+    for command in ("cycle", "bridge", "editorial"):
+        args = ["--config", str(config_path), command]
+        if command != "cycle":
+            args.extend(("--export", str(tmp_path / "snapshot.json")))
+        assert staging_cli.main(args) == 1
+        captured = capsys.readouterr()
+        assert captured.out or captured.err
+        assert json.loads(captured.out or captured.err).get("status") == "operator_required"
+
+    assert calls == []
+    assert not Path(config["paths"]["snapshot_dir"]).exists()
+
+
 def test_private_config_defaults_site_to_paused_and_requires_explicit_activation(
     tmp_path: Path,
 ) -> None:
@@ -105,25 +129,24 @@ def test_config_requires_nested_gateway_and_stage_deadlines(
         load_config(path)
 
 
-def test_editorial_stage_passes_the_validated_six_hundred_second_gateway_deadline(
+def test_direct_automatic_staging_calls_hold_before_effects(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     config = load_config(_config(tmp_path.resolve() / "private"))
-    captured: dict[str, object] = {}
+    calls: list[str] = []
+    monkeypatch.setattr(staging, "_stage_result", lambda *_: calls.append("child") or {})
+    monkeypatch.setattr(staging, "snapshot", lambda *_: calls.append("snapshot"))
 
-    def stage_result(
-        argv: list[str], environment: dict[str, str], timeout: int
-    ) -> dict[str, object]:
-        captured.update(argv=argv, environment=environment, timeout=timeout)
-        return {"status": "acknowledged"}
-
-    monkeypatch.setattr(staging, "_stage_result", stage_result)
-
-    assert staging.editorial_stage(config, tmp_path / "snapshot.json") == {"status": "completed"}
-    argv = captured["argv"]
-    assert isinstance(argv, list)
-    assert argv[argv.index("--gateway-timeout-seconds") + 1] == "600"
-    assert captured["timeout"] == 10800
+    assert staging.bridge_stage(config, tmp_path / "snapshot.json") == {
+        "status": "operator_required"
+    }
+    assert staging.editorial_stage(config, tmp_path / "snapshot.json") == {
+        "status": "operator_required"
+    }
+    assert staging.cycle(config, tmp_path / "config.json", None, None) == {
+        "status": "operator_required"
+    }
+    assert calls == []
 
 
 def test_snapshot_is_validated_stable_and_never_overwritten(

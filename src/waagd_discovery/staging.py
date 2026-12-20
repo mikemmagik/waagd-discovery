@@ -225,84 +225,20 @@ def _stage_result(argv: list[str], environment: dict[str, str], timeout: int) ->
 
 
 def bridge_stage(config: dict[str, Any], export: Path) -> dict[str, object]:
-    paths, limits, timeouts = config["paths"], config["limits"], config["timeouts"]
-    value = _stage_result(
-        [
-            paths["bridge"],
-            "--export",
-            str(export),
-            "--workspace-root",
-            paths["bridge_workspace"],
-            "--state-dir",
-            paths["bridge_state"],
-            "--limit",
-            str(limits["gateway_max_candidates"]),
-            "--schema-version",
-            "2",
-            "sync",
-        ],
-        {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin"},
-        timeouts["bridge_seconds"],
-    )
-    return (
-        {"status": "completed"}
-        if value.get("status") in {"idle", "delivered", "pending_expired"}
-        else {"status": "operator_required"}
-    )
+    # A subprocess may outlive this owner; keep this automatic route held.
+    return {"status": "operator_required"}
 
 
 def editorial_stage(config: dict[str, Any], export: Path) -> dict[str, object]:
-    paths, limits, timeouts = config["paths"], config["limits"], config["timeouts"]
-    value = _stage_result(
-        [
-            paths["editorial"],
-            "--config",
-            paths["editorial_config"],
-            "--inbox",
-            str(Path(paths["bridge_workspace"]) / "waagd-discovery" / "inbox.json"),
-            "--store",
-            paths["editorial_store"],
-            "--export",
-            str(export),
-            "--workspace-root",
-            paths["bridge_workspace"],
-            "--state-dir",
-            paths["bridge_state"],
-            "--no-simulation",
-            "--allow-ack",
-            "--allow-gateway",
-            "--gateway-executable",
-            paths["gateway"],
-            "--gateway-agent",
-            "waagd",
-            "--gateway-timeout-seconds",
-            str(timeouts["gateway_seconds"]),
-            "--gateway-max-candidates",
-            str(limits["gateway_max_candidates"]),
-            "--gateway-max-cost-usd",
-            str(limits["gateway_max_cost_usd"]),
-            "--trusted-publishers",
-            paths["trusted_publishers"],
-            "gateway-process",
-        ],
-        {
-            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
-            "HOME": paths["gateway_home"],
-            "OPENCLAW_CONFIG_PATH": paths["gateway_config"],
-            "OPENCLAW_STATE_DIR": paths["gateway_state"],
-        },
-        timeouts["editorial_seconds"],
-    )
-    return (
-        {"status": "completed"}
-        if value.get("status") in {"acknowledged", "inbox_empty", "inbox_missing", "quarantined"}
-        else {"status": "operator_required"}
-    )
+    # A subprocess may outlive this owner; keep this automatic route held.
+    return {"status": "operator_required"}
 
 
 def cycle(
     config: dict[str, Any], config_path: Path, cycle_id: str | None, local_date: str | None
 ) -> dict[str, object]:
+    # Parent-held SQLite ownership cannot contain this subprocess tree.
+    return {"status": "operator_required"}
     identifier = cycle_id or os.environ.get("WAAGD_AUTONOMOUS_CYCLE_ID") or str(uuid4())
     date = (
         local_date

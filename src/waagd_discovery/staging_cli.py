@@ -33,7 +33,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         config = load_config(args.config)
-        if args.command == "activate":
+        # The wrapper cannot contain child/grandchild effects if its owner dies.
+        if args.command in {"cycle", "bridge", "editorial"}:
+            result: dict[str, object] = {"status": "operator_required"}
+        elif args.command == "activate":
             result = set_activation(config, active=True)
         elif args.command == "deactivate":
             result = set_activation(config, active=False)
